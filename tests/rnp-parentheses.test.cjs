@@ -25,6 +25,9 @@ const samples=[
  {lrc:'反映(うつ)し出す',yrc:'反映(うつ)し出す',visible:'反映し出す',nativeVisible:'反映し出す',roma:'ha n e i shi da su',pairs:[['反映','うつ']]},
  {lrc:'霊(まぼろし)の桜よ',yrc:'霊(まぼろし)の桜よ',visible:'霊の桜よ',nativeVisible:'霊の桜よ',roma:'re i no sa ku ra yo',pairs:[['霊','まぼろし']]},
  {lrc:'黄泉の間(あわい)で',yrc:'黄泉の間(あわい)で',visible:'黄泉の間で',nativeVisible:'黄泉の間で',roma:'yo mi no a i da de',pairs:[['間','あわい']]},
+ {lrc:'音でN',yrc:'音でN （ニュートン）',native:'音でN（ニュートン）',visible:'音でN',nativeVisible:'音でN',roma:'o to de nyu u to n',pairs:[['N','ニュートン']],website:[{text:'音',rt:'おと'},{text:'で'},{text:'N',rt:'エヌ'}]},
+ {lrc:'ＮＡＳＡ',yrc:'ＮＡＳＡ(ﾅｻ)',native:'ＮＡＳＡ(ﾅｻ)',visible:'ＮＡＳＡ',nativeVisible:'ＮＡＳＡ',roma:'na sa',pairs:[['ＮＡＳＡ','ナサ']],website:[{text:'ＮＡＳＡ',rt:'ナサ'}]},
+ {lrc:'Hello Newton',yrc:'Hello Newton(ニュートン)',native:'Hello Newton(ニュートン)',visible:'Hello Newton',nativeVisible:'Hello Newton',roma:'Hello nyu u to n',pairs:[['Newton','ニュートン']],website:[{text:'Hello '},{text:'Newton',rt:'ニュートン'}]},
 ];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const textOf=(node,visible=false)=>{const copy=node.cloneNode(true);for(const n of copy.querySelectorAll('.fg-rt,rt,.rnp-karaoke-word-filler'+(visible?',.fg-hide':'')))n.remove();return copy.textContent;};
@@ -33,16 +36,21 @@ kuromoji.builder({dicPath:path.join(src,'dict')}).build(async(error,tokenizer)=>
  try {
   for(const s of samples) {
    const proof=core.segmentsFromDictionary(tokenizer,s.yrc,{inlineRuby:false});
-   const record={provider:'utaten',lines:[{text:s.lrc,segments:core.segmentsFromDictionary(tokenizer,s.lrc,{inlineRuby:false})}]};
+   const record={provider:'utaten',lines:[{text:s.lrc,segments:s.website||core.segmentsFromDictionary(tokenizer,s.lrc,{inlineRuby:false})}]};
    const snapshot=JSON.stringify(record);
    const result=external.segmentsFor(s.yrc,external.prepare(record),'hiragana',null,{proofSegments:proof,reading:core.romajiToKana(s.roma)});
    assert(result,'Website mapping of annotated YRC: '+s.yrc);assert.equal(result.map(s=>s.text).join(''),s.yrc);
    assert.equal(result.filter(s=>!s.hidden).map(s=>s.text).join(''),s.visible||s.lrc);
+   if(s.website) {
+    const [word,rt]=s.pairs[0],unit=result.find(p=>p.text===word);
+    assert.equal(unit?.rt,rt,'The original katakana overrides the website reading');
+    assert.equal(unit?.at,s.yrc.indexOf(word),'Keep the Latin base offset');
+   }
    assert.equal(JSON.stringify(record),snapshot);
    for(const p of proof)if(p.rt)assert.equal(s.yrc.slice(p.at,p.at+p.text.length),p.text,'Context lookup preserves original UTF-16 offsets');
    assert.equal(core.romajiForLine(new Map([[core.lyricKey(s.lrc),s.roma]]),s.yrc,proof),s.roma);
   }
-  for(const text of ['光（ああ）を抱く','君（きみと）歌う','歌（君の声と星(ほし)）']) {
+  for(const text of ['光（ああ）を抱く','君（きみと）歌う','歌（君の声と星(ほし)）','Hey（ラララ）','100（メートル）','N（もういちど）','N（合いの手）']) {
    const result=core.segmentsFromDictionary(tokenizer,text);
    assert.equal(result.filter(s=>!s.hidden).map(s=>s.text).join(''),text==='歌（君の声と星(ほし)）'?'歌（君の声と星）':text,'Context tokenization must not erase normal or uncertain choruses');
   }
@@ -51,7 +59,7 @@ kuromoji.builder({dicPath:path.join(src,'dict')}).build(async(error,tokenizer)=>
   assert.equal(core.romajiForLine(new Map([['君歌う','ki mi u ta u']]),chorus,proof),null);
   for(const render of ['native','original','float','slide','slide-noruby']) {
    const karaoke=render==='float'||render.startsWith('slide');
-   const initial=samples.map(s=>render==='native'?s.lrc:s.yrc);
+   const initial=samples.map(s=>render==='native'?s.native||s.lrc:s.yrc);
    const wordHTML=t=>[...t.matchAll(/\S\s*|\s+/gu)].map(([c],i)=>`<div class="rnp-karaoke-word${/\s$/.test(c)?' end-with-space':''}" style="display:inline-block" data-time="${i*100}"><span>${c}</span>${render.startsWith('slide')?`<span class="rnp-karaoke-word-filler">${c}</span>`:''}</div>`).join('');
    const html=render==='native'?'<ul class="lyric">'+initial.map(t=>`<li class="line"><p>${t}</p><p class="translation">保留中文</p></li>`).join('')+'</ul>':
     '<div id="rnp-view"><div class="rnp-lyrics">'+initial.map(t=>`<div class="rnp-lyrics-line"><div class="rnp-lyrics-line-${karaoke?'karaoke':'original'}">${karaoke?wordHTML(t):t}</div><div class="rnp-lyrics-line-translated">保留中文</div></div>`).join('')+'</div></div>';
@@ -66,17 +74,18 @@ kuromoji.builder({dicPath:path.join(src,'dict')}).build(async(error,tokenizer)=>
     win[plus?'kuromojiFuriganaPlus':'kuromoji']={builder:()=>({build:cb=>cb(null,tokenizer)})};
     win.fetch=async url=>{assert.equal(new URL(url).hostname,'music.163.com','Selected dictionary/official sources must not request external websites');return {ok:true,json:async()=>({lrc:{lyric:samples.map((s,i)=>`[00:${String(i+1).padStart(2,'0')}]${s.lrc}`).join('\n')},romalrc:{lyric:samples.map((s,i)=>`[00:${String(i+1).padStart(2,'0')}]${s.roma}`).join('\n')}})};};
     win.localStorage.setItem(manifest.slug+'.config',JSON.stringify({readingSource:'dict',desktopEnabled:false}));
-    // An upgrade must not reuse v8's still-visible parentheses/wrong readings.
     const stale={};for(const s of samples)for(const text of new Set([s.lrc,s.yrc])) {
      stale['d|hiragana|'+text]=[{text}];stale['raw|hiragana|'+text]=[{text}];
      stale['r|hiragana|'+s.roma+'|'+text]=[{text}];
     }
     const other=(plus?'jp-furigana':'jp-furigana-plus')+'.cache.v8';
-    win.localStorage.setItem(manifest.slug+'.cache.v8',JSON.stringify(stale));win.localStorage.setItem(other,'other plugin cache');
+    const previous=manifest.slug+(plus?'.cache.v10':'.cache.v9');
+    win.localStorage.setItem(manifest.slug+'.cache.v8',JSON.stringify(stale));win.localStorage.setItem(previous,JSON.stringify(stale));win.localStorage.setItem(other,'other plugin cache');
     if(render.endsWith('noruby'))win.localStorage.setItem(manifest.slug+'.no-ruby','1');
     for(const {file} of manifest.injects.Main)if(!['kuromoji.js','desktop.js'].includes(file))win.eval(fs.readFileSync(path.join(src,file),'utf8'));
     await handlers.load();const api=win[ns];
     assert.equal(win.localStorage.getItem(manifest.slug+'.cache.v8'),null,'Remove only the obsolete automatic annotation cache');
+    assert.equal(win.localStorage.getItem(previous),null,'Invalidate previous readings for Latin bases');
     assert.equal(win.localStorage.getItem(other),'other plugin cache','Do not touch the other branch namespace');
     for(let i=0;i<100&&!api.state.tokenizer;i++)await sleep(30);
     for(const source of ['dict','romaji']) {
@@ -108,6 +117,6 @@ kuromoji.builder({dicPath:path.join(src,'dict')}).build(async(error,tokenizer)=>
     assert(!win.document.querySelector('.fg-hide,.fg-rt'));
    } finally {win.close();}
   }
-  console.log('RNP parentheses passed: distinct LRC/YRC, six reported irregular readings, word stems/compounds, mixed chorus/echo, native/original/float/slide/no-ruby rendering, stale-v8 migration, romaji lookup and disable restoration.');
+  console.log('RNP parentheses passed: distinct LRC/YRC, irregular readings, Latin bases, mixed chorus/echo, native/original/float/slide/no-ruby rendering, cache migration, romaji lookup and disable restoration.');
  }catch(e){console.error(e);process.exitCode=1;}
 });

@@ -17,7 +17,7 @@
 	const REPO_URL = 'https://github.com/CarrotLouis/jp-furigana';
 	const CONFIG_KEY = 'jp-furigana-plus.config';
 	// 注音算法改了就换 key，让旧缓存自然失效
-	const CACHE_KEY = 'jp-furigana-plus.cache.v10';
+	const CACHE_KEY = 'jp-furigana-plus.cache.v11';
 	const CACHE_LIMIT = 4000;
 
 	const DEFAULTS = {
@@ -219,7 +219,7 @@
 	const cache = new Map();
 	try {
 		localStorage.removeItem('jp-furigana-plus.cache.v3'); // obsolete results could include missing readings
-		for(const version of ['v4','v5','v6','v7','v8','v9'])localStorage.removeItem(CACHE_KEY.replace(/v10$/,version));
+		for(const version of ['v4','v5','v6','v7','v8','v9','v10'])localStorage.removeItem(CACHE_KEY.replace(/v11$/,version));
 		const raw = JSON.parse(localStorage.getItem(CACHE_KEY));
 		if (raw && typeof raw === 'object')
 			for (const k of Object.keys(raw)) cache.set(k, raw[k]);
@@ -659,7 +659,7 @@
 	/** 这一行要不要跳过（不注音）。制作信息的判定见 furigana.js 的 isCreditLine */
 	function shouldSkipLine(text) {
 		if (config.skipCredits && FuriganaPlusCore.isCreditLine(text)) return true;
-		if (config.skipNoKanaLines && !FuriganaPlusCore.hasKana(text)) return true;
+		if (config.skipNoKanaLines && !FuriganaPlusCore.hasKana(text) && !FuriganaPlusCore.hasLatinBaseRuby(text)) return true;
 		return false;
 	}
 
@@ -1057,7 +1057,7 @@
 			segments = externalClient.segments(text, config.kana, getSegmentsFromRomaji);
 			if (segments) source = 'external';
 		}
-		if(!segments && !FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text))return {segments:[{text}],source:null};
+		if(!segments && !FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text) && !FuriganaPlusCore.hasLatinBaseRuby(text))return {segments:[{text}],source:null};
 		if (!segments && (config.readingSource === 'romaji' || config.readingSource === 'external') && state.apiRomaji) {
 			const romaji = getRomaji(text);
 			if (romaji) { segments = getSegmentsFromRomaji(text, romaji); if (segments) source = 'romaji'; }
@@ -1081,7 +1081,7 @@
 			line.__fgHosts = [];
 			return false;
 		}
-		if (!FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text) && config.readingSource !== 'external') {
+		if (!FuriganaPlusCore.hasKanji(text) && !FuriganaPlusCore.hasKatakana(text) && !FuriganaPlusCore.hasLatinBaseRuby(text) && config.readingSource !== 'external') {
 			line.__fgText = text;
 			line.__fgHosts = [];
 			return false;
