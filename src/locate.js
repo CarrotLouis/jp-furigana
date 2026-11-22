@@ -77,7 +77,7 @@
 		/** 这一行要不要跳过（不注音）。制作信息的判定见 furigana.js 的 isCreditLine */
 		function shouldSkipLine(text) {
 			if (config.skipCredits && core.isCreditLine(text)) return true;
-			if (config.skipNoKanaLines && !core.hasKana(text)) return true;
+			if (config.skipNoKanaLines && !core.hasKana(text) && !core.hasLatinBaseRuby(text)) return true;
 			return false;
 		}
 

@@ -35,6 +35,7 @@
 	const RE_RUBY_BASE = new RegExp(`[0-9０-９]*[${KANJI}][${KANJI}ぁ-ゖァ-ヺー]*$`);
 	const RE_KANJI_BASE = new RegExp(`[0-9０-９]*[${KANJI}]+$`);
 	const RE_PAREN = /[（(][^（）()]*[）)]/g;
+	const RE_LATIN_RUBY_BASE = /[A-Za-zＡ-Ｚａ-ｚ]+$/;
 
 	function toHiragana(s) {
 		return s.replace(/[ァ-ヶ]/g, (c) =>
@@ -1059,7 +1060,7 @@
 	function segmentsFromDictionary(tokenizer,text,opts={}) {
 		const raw=tokensToSegments(tokenizeForReading(tokenizer,text),{...opts,inlineRuby:false});
 		const notes=inlineRubyRanges(text,raw);
-		if(notes.some(r=>!r.confirmed||readingBefore(raw,r.mid,r.rt,r.from)===null)&&text.length<=4096) {
+		if(notes.some(r=>!r.latinBase&&(!r.confirmed||readingBefore(raw,r.mid,r.rt,r.from)===null))&&text.length<=4096) {
 			const bases=new Map(inlineRubyRanges(text).map(r=>[r.mid,r.from]));
 			// YRC can interrupt an inflected word: 揺(ゆ)れる becomes a noun
 			// 揺(ゆら) if tokenized literally. Check the uninterrupted word first;
@@ -1083,6 +1084,7 @@
 			const location=at=>{let lo=0,hi=offsets.length;while(lo<hi){const mid=(lo+hi)>>1;if(offsets[mid]<at)lo=mid+1;else hi=mid;}return lo;};
 			let inflectionChecks=0;
 			for(const r of notes) {
+				if(r.latinBase)continue;
 				const end=location(r.mid),start=readingBefore(context,end,r.rt,location(bases.get(r.mid)));
 				if(start===null) {
 					if(r.confirmed)continue; // Keep a deliberate special reading's full base.
@@ -1175,6 +1177,11 @@
 			const rt=katakana?written:toHiragana(written);
 			if(!rt || !/^[ぁ-ゖァ-ヺー]+$/.test(rt) || rt.length>256)continue;
 			const prefix=text.slice(0,m.index).replace(/\s+$/u,''),base=RE_RUBY_BASE.exec(prefix);
+			const latinBase=katakana&&RE_LATIN_RUBY_BASE.exec(prefix);
+			if(latinBase&&!backingSound(rt)) {
+				output.push({from:latinBase.index,mid:prefix.length,open:m.index,to:m.index+m[0].length,rt,confirmed:true,script:'katakana',latinBase:true});
+				continue;
+			}
 			if(!base)continue;
 			// Both scripts can supply a special reading: 霊(まぼろし), 旋律(メロディ).
 			// Do not require that reading to agree with the source being corrected.
@@ -1314,6 +1321,7 @@
 		KANJI_RANGE: KANJI,
 		LOOKUP_VARIANTS,
 		hasKanji: (s) => RE_HAS_KANJI.test(s),
+		hasLatinBaseRuby: (s) => /[（(]/.test(s) && inlineRubyRanges(s).some(r=>r.latinBase),
 		hasKana: (s) => RE_HAS_KANA.test(s),
 		toHiragana,
 		toKatakana,

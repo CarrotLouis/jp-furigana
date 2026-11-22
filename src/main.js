@@ -25,7 +25,7 @@
 	const REPO_URL = 'https://github.com/Leleawa/jp-furigana';
 	const CONFIG_KEY = 'jp-furigana.config';
 	// 注音算法改了就换 key，让旧缓存自然失效
-	const CACHE_KEY = 'jp-furigana.cache.v9';
+	const CACHE_KEY = 'jp-furigana.cache.v10';
 	const CACHE_LIMIT = 4000;
 
 	const DEFAULTS = {
@@ -200,7 +200,7 @@
 	const cache = new Map();
 	try {
 		localStorage.removeItem('jp-furigana.cache.v3'); // obsolete results could include missing readings
-		for(const version of ['v4','v5','v6','v7','v8'])localStorage.removeItem(CACHE_KEY.replace(/v9$/,version));
+		for(const version of ['v4','v5','v6','v7','v8','v9'])localStorage.removeItem(CACHE_KEY.replace(/v10$/,version));
 		const raw = JSON.parse(localStorage.getItem(CACHE_KEY));
 		if (raw && typeof raw === 'object')
 			for (const k of Object.keys(raw)) cache.set(k, raw[k]);
@@ -618,7 +618,7 @@
 			segments = externalClient.segments(text, config.kana, getSegmentsFromRomaji);
 			if (segments) source = 'external';
 		}
-		if(!segments && !FuriganaCore.hasKanji(text))return {segments:[{text}],source:null};
+		if(!segments && !FuriganaCore.hasKanji(text) && !FuriganaCore.hasLatinBaseRuby(text))return {segments:[{text}],source:null};
 		if (!segments && (config.readingSource === 'romaji' || config.readingSource === 'external') && state.apiRomaji) {
 			const romaji = getRomaji(text);
 			if (romaji) { segments = getSegmentsFromRomaji(text, romaji); if (segments) source = 'romaji'; }
@@ -642,7 +642,7 @@
 			line.__fgHosts = [];
 			return false;
 		}
-		if (!FuriganaCore.hasKanji(text) && config.readingSource !== 'external') {
+		if (!FuriganaCore.hasKanji(text) && !FuriganaCore.hasLatinBaseRuby(text) && config.readingSource !== 'external') {
 			line.__fgText = text;
 			line.__fgHosts = [];
 			return false;
