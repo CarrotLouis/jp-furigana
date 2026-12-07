@@ -6,13 +6,11 @@ module.exports=async function({github,context,core}){
  const repo={owner:context.repo.owner,repo:context.repo.repo},tag='plus-v'+info.version;
  let release;try{release=(await github.rest.repos.getReleaseByTag({...repo,tag})).data;}catch(error){if(error.status!==404)throw error;}
  const body=[
-  'Plus '+info.version+' 整合已通过测试的歌词管理、注音、搜索和桌面歌词改进。',
+  'Plus '+info.version+' 改善日语歌词中其他文字的括号注音。',
   '',
-  '- 本地歌词管理：加载时可立即搜索和筛选已修改歌曲；查看歌词时可切换网站原始注音和应用纠音后的注音，仍可单独查看人工修改。修复播放并编辑及部分情况下关闭按钮不可见的问题。',
-  '- 注音：识别歌词原文中的平假名、片假名和片假名词后的英文括号注音，保留和声歌词；人工纠音优先。英文注音上移，避免字母下沿压到歌词。',
-  '- 网站搜索：扩大 UtaTen 同名候选的歌词核对，支持部分曲名和歌词片段兜底；多版本优先采用全曲歌词吻合的结果。失败时可打开官网搜索页，并复制曲名和首位歌手名。',
-  '- 来源和设置：首次启用外部注音时默认仅使用 UtaTen；对选择自动或歌ネット的用户提示注音质量差异。同步网站授权提示、手动指定来源修复、注音字重和控制台诊断，继续支持独立代理。',
-  '- 桌面歌词：支持竖排时在原文右侧显示注音，字重跟随设置；调整双行对齐和竖排尺寸，并修复退出网易云后窗口可能残留的问题。',
+  '- 把 `N（ニュートン）` 或 `Newton（ニュートン）` 的片假名移到整个词上方，隐藏括号，不改变相邻歌词。',
+  '- 同样识别天城文等其他文字，例如 `पद्म（パドマ）`。保留原词的组合符号，避免 RNP 逐字模式把一个注音词拆开。',
+  '- 常见和声（如 `（ラララ）`）仍保留。人工纠音保持最高优先级。',
   '',
   '安装更新后重启网易云。请只启用 Plus 或原版中的一个；缓存和人工纠音 JSON 可继续使用，无需重新获取。完整说明与本地文件/网络行为见 [README](https://github.com/CarrotLouis/jp-furigana/tree/standalone) 和 [分发说明](https://github.com/CarrotLouis/jp-furigana/blob/standalone/docs/distribution.md)。',
   '',
