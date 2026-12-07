@@ -5,7 +5,7 @@ globalThis.__FURIGANA_DICT_LOADER__=p=>fs.promises.readFile(p).then(b=>b.buffer.
 globalThis.__FURIGANA_PLUS_DICT_LOADER__=globalThis.__FURIGANA_DICT_LOADER__;
 const root=path.resolve(__dirname,'..'),src=path.join(root,'src');
 const kuromoji=require('../src/kuromoji.js');
-const core=require('../src/furigana.js'),external=require('../src/external-core.js');
+const core=require('../src/furigana.js'),external=require('../src/external-core.js'),edits=require('../src/user-edits.js');
 const samples=[
  {lrc:'揺れる金魚に移る',yrc:'揺（ゆ）れる金魚に移（うつ）る',roma:'yu re ru ki n gyo ni u tsu ru',pairs:[['揺','ゆ'],['移','うつ']]},
  {lrc:'心地良く泳ぐ',yrc:'心地良（よ）く泳（およ）ぐ',roma:'ko ko chi yo ku o yo gu',pairs:[['良','よ'],['泳','およ']]},
@@ -28,6 +28,14 @@ const samples=[
  {lrc:'音でN',yrc:'音でN （ニュートン）',native:'音でN（ニュートン）',visible:'音でN',nativeVisible:'音でN',roma:'o to de nyu u to n',pairs:[['N','ニュートン']],website:[{text:'音',rt:'おと'},{text:'で'},{text:'N',rt:'エヌ'}]},
  {lrc:'ＮＡＳＡ',yrc:'ＮＡＳＡ(ﾅｻ)',native:'ＮＡＳＡ(ﾅｻ)',visible:'ＮＡＳＡ',nativeVisible:'ＮＡＳＡ',roma:'na sa',pairs:[['ＮＡＳＡ','ナサ']],website:[{text:'ＮＡＳＡ',rt:'ナサ'}]},
  {lrc:'Hello Newton',yrc:'Hello Newton(ニュートン)',native:'Hello Newton(ニュートン)',visible:'Hello Newton',nativeVisible:'Hello Newton',roma:'Hello nyu u to n',pairs:[['Newton','ニュートン']],website:[{text:'Hello '},{text:'Newton',rt:'ニュートン'}]},
+ {lrc:'पद्मの夢',yrc:'पद्म （パドマ）の夢',native:'पद्म（パドマ）の夢',visible:'पद्मの夢',nativeVisible:'पद्मの夢',roma:'pa do ma no yu me',pairs:[['पद्म','パドマ']],
+  website:[{text:'पद्म',rt:'パドメ'},{text:'の'},{text:'夢',rt:'ゆめ'}]},
+ {lrc:'आः の声',yrc:'आः （アーク）の声',native:'आः （アーク）の声',visible:'आःの声',nativeVisible:'आःの声',roma:'a a ku no ko e',pairs:[['आः','アーク']],
+  website:[{text:'आः',rt:'アー'},{text:' の'},{text:'声',rt:'こえ'}]},
+ {lrc:'歌え कर्म',yrc:'歌え कर्म（カルマ）',native:'歌え कर्म（カルマ）',visible:'歌え कर्म',nativeVisible:'歌え कर्म',roma:'u ta e ka ru ma',pairs:[['कर्म','カルマ']],
+  website:[{text:'歌',rt:'うた'},{text:'え '},{text:'कर्म',rt:'カルマ'}]},
+ {lrc:'Константин',yrc:'Константин（コンスタンチン）',native:'Константин（コンスタンチン）',visible:'Константин',nativeVisible:'Константин',roma:'ko n su ta n chi n',pairs:[['Константин','コンスタンチン']],
+  website:[{text:'Константин',rt:'コンスタンチン'}]},
 ];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const textOf=(node,visible=false)=>{const copy=node.cloneNode(true);for(const n of copy.querySelectorAll('.fg-rt,rt,.rnp-karaoke-word-filler'+(visible?',.fg-hide':'')))n.remove();return copy.textContent;};
@@ -44,16 +52,32 @@ kuromoji.builder({dicPath:path.join(src,'dict')}).build(async(error,tokenizer)=>
    if(s.website) {
     const [word,rt]=s.pairs[0],unit=result.find(p=>p.text===word);
     assert.equal(unit?.rt,rt,'The original katakana overrides the website reading');
-    assert.equal(unit?.at,s.yrc.indexOf(word),'Keep the Latin base offset');
+    assert.equal(unit?.at,s.yrc.indexOf(word),'Keep the original base offset');
    }
    assert.equal(JSON.stringify(record),snapshot);
    for(const p of proof)if(p.rt)assert.equal(s.yrc.slice(p.at,p.at+p.text.length),p.text,'Context lookup preserves original UTF-16 offsets');
    assert.equal(core.romajiForLine(new Map([[core.lyricKey(s.lrc),s.roma]]),s.yrc,proof),s.roma);
   }
-  for(const text of ['光（ああ）を抱く','君（きみと）歌う','歌（君の声と星(ほし)）','Hey（ラララ）','100（メートル）','N（もういちど）','N（合いの手）']) {
+  for(const text of ['光（ああ）を抱く','君（きみと）歌う','歌（君の声と星(ほし)）','Hey（ラララ）','पद्म（ラララ）','पद्म、（パドマ）','100（メートル）','N（もういちど）','N（合いの手）']) {
    const result=core.segmentsFromDictionary(tokenizer,text);
    assert.equal(result.filter(s=>!s.hidden).map(s=>s.text).join(''),text==='歌（君の声と星(ほし)）'?'歌（君の声と星）':text,'Context tokenization must not erase normal or uncertain choruses');
   }
+  for(const [word,reading] of [['cafe\u0301','カフェ'],['سَلَام','サラーム'],['안녕','アンニョン'],['क्\u200Dष','クシャ']]) {
+   const text='星と'+word+'（'+reading+'）';
+   for(const kana of ['hiragana','katakana']) {
+    const result=core.segmentsFromDictionary(tokenizer,text,{kana});
+    assert.equal(result.map(s=>s.text).join(''),text,'Do not normalize the original base glyphs');
+    assert.equal(result.filter(s=>!s.hidden).map(s=>s.text).join(''),'星と'+word);
+    assert.equal(result.find(s=>s.text===word)?.rt,reading);
+   }
+  }
+  const text='पद्म（パドマ）',segments=core.segmentsFromDictionary(tokenizer,text),record={provider:'local',url:'',songId:'1'};
+  const anchor=edits.annotate(record,text,segments,'hiragana')[0].edit;
+  assert.equal(anchor.text,'पद्म');
+  const changed=edits.update(record,anchor,'パドゥマ');
+  const corrected=edits.annotate(changed,text,segments,'hiragana')[0];
+  assert.equal(corrected.rt,'パドゥマ');
+  assert.equal(edits.annotate(edits.update(changed,corrected.edit,null),text,segments,'hiragana')[0].rt,'パドマ');
   // An unconfirmed chorus cannot become a key alias just because an LRC exists.
   const chorus='君（きみと）歌う',proof=core.segmentsFromDictionary(tokenizer,chorus,{inlineRuby:false});
   assert.equal(core.romajiForLine(new Map([['君歌う','ki mi u ta u']]),chorus,proof),null);
@@ -79,13 +103,13 @@ kuromoji.builder({dicPath:path.join(src,'dict')}).build(async(error,tokenizer)=>
      stale['r|hiragana|'+s.roma+'|'+text]=[{text}];
     }
     const other=(plus?'jp-furigana':'jp-furigana-plus')+'.cache.v8';
-    const previous=manifest.slug+(plus?'.cache.v10':'.cache.v9');
+    const previous=manifest.slug+'.cache.v11';
     win.localStorage.setItem(manifest.slug+'.cache.v8',JSON.stringify(stale));win.localStorage.setItem(previous,JSON.stringify(stale));win.localStorage.setItem(other,'other plugin cache');
     if(render.endsWith('noruby'))win.localStorage.setItem(manifest.slug+'.no-ruby','1');
     for(const {file} of manifest.injects.Main)if(!['kuromoji.js','desktop.js'].includes(file))win.eval(fs.readFileSync(path.join(src,file),'utf8'));
     await handlers.load();const api=win[ns];
     assert.equal(win.localStorage.getItem(manifest.slug+'.cache.v8'),null,'Remove only the obsolete automatic annotation cache');
-    assert.equal(win.localStorage.getItem(previous),null,'Invalidate previous readings for Latin bases');
+    assert.equal(win.localStorage.getItem(previous),null,'Invalidate previous readings for foreign words');
     assert.equal(win.localStorage.getItem(other),'other plugin cache','Do not touch the other branch namespace');
     for(let i=0;i<100&&!api.state.tokenizer;i++)await sleep(30);
     for(const source of ['dict','romaji']) {
@@ -117,6 +141,6 @@ kuromoji.builder({dicPath:path.join(src,'dict')}).build(async(error,tokenizer)=>
     assert(!win.document.querySelector('.fg-hide,.fg-rt'));
    } finally {win.close();}
   }
-  console.log('RNP parentheses passed: distinct LRC/YRC, irregular readings, Latin bases, mixed chorus/echo, native/original/float/slide/no-ruby rendering, cache migration, romaji lookup and disable restoration.');
+  console.log('RNP parentheses passed: distinct LRC/YRC, irregular readings, foreign words with combining marks, mixed chorus/echo, native/original/float/slide/no-ruby rendering, cache migration, romaji lookup and disable restoration.');
  }catch(e){console.error(e);process.exitCode=1;}
 });
